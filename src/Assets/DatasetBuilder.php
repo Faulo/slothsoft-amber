@@ -3,6 +3,7 @@ declare(strict_types = 1);
 
 namespace Slothsoft\Amber\Assets;
 
+use Slothsoft\Amber\AmberUser;
 use Slothsoft\Amber\CLI\AmbTool;
 use Slothsoft\Amber\Controller\EditorController;
 use Slothsoft\Amber\Controller\EditorParameters;
@@ -16,15 +17,16 @@ use Slothsoft\Farah\Module\Executable\ExecutableStrategies;
 use Slothsoft\Farah\Module\Executable\ResultBuilderStrategy\ChunkWriterResultBuilder;
 use Slothsoft\Farah\Module\Executable\ResultBuilderStrategy\NullResultBuilder;
 use Slothsoft\Farah\Module\Executable\ResultBuilderStrategy\ProxyResultBuilder;
-use Slothsoft\Farah\Module\Executable\ResultBuilderStrategy\ResultBuilderStrategyInterface;
 use Slothsoft\Farah\Module\Module;
 use Slothsoft\Savegame\Build\BuildableInterface;
 use Slothsoft\Savegame\Build\BuilderInterface;
+use Slothsoft\Savegame\Build\ReadOnlyDataset;
 use Slothsoft\Savegame\Build\XmlBuilder;
 use Slothsoft\Savegame\Editor;
 use Slothsoft\Savegame\EditorConfig;
 
 final class DatasetBuilder implements ExecutableBuilderStrategyInterface {
+    private const EXCLUDED_ATTRIBUTES = ['position', 'bit', 'encoding'];
     
     public function buildExecutableStrategies(AssetInterface $context, FarahUrlArguments $args): ExecutableStrategies {
         if (! AmbTool::isSupported()) {
@@ -52,61 +54,36 @@ final class DatasetBuilder implements ExecutableBuilderStrategyInterface {
         
         $config = $controller->createEditorConfig($parameters);
         
-        if ($fileId === '') {
-            if ($archiveId === '') {
-                $resultBuilder = $this->processInfoset($config, $infosetId);
-            } else {
-                $resultBuilder = $this->processArchive($config, $infosetId, $archiveId);
+        $archive = $archiveId === '' && $fileId === '' ? null : $archiveId;
+        $file = $fileId === '' ? null : $fileId;
+        $filename = implode('.', array_filter([$infosetId, $archive, $file], static fn(?string $part): bool => $part !== null)) . '.xml';
+        $writer = new ChunkWriterFromChunkWriterDelegate(function () use ($config, $archive, $file, $user): ChunkWriterInterface {
+            if ($user === AmberUser::DEFAULT_ID) {
+                $dataset = ReadOnlyDataset::fromRepository($config, $archive, $file, self::EXCLUDED_ATTRIBUTES);
+                if ($dataset !== null) {
+                    return $dataset;
+                }
             }
+            return $this->loadEditorXml($config, $archive, $file);
+        });
+        return new ExecutableStrategies(new ChunkWriterResultBuilder($writer, $filename));
+    }
+    
+    private function loadEditorXml(EditorConfig $config, ?string $archive, ?string $file): BuilderInterface {
+        $editor = new Editor($config);
+        if ($archive === null) {
+            $node = $editor->loadSavegame(true, true);
+        } elseif ($file === null) {
+            $node = $editor->loadArchive($archive, true);
         } else {
-            $resultBuilder = $this->processFile($config, $infosetId, $archiveId, $fileId);
+            $node = $editor->loadFile($archive, $file);
         }
-        
-        return new ExecutableStrategies($resultBuilder);
-    }
-    
-    private function processInfoset(EditorConfig $config, string $infosetId): ResultBuilderStrategyInterface {
-        $chunkDelegate = function () use ($config): ChunkWriterInterface {
-            $editor = new Editor($config);
-            $savegameNode = $editor->loadSavegame(true, true);
-            return $this->createXmlBuilder((string) $config->cacheDirectory, $savegameNode);
-        };
-        $writer = new ChunkWriterFromChunkWriterDelegate($chunkDelegate);
-        return new ChunkWriterResultBuilder($writer, "$infosetId.xml");
-    }
-    
-    private function processArchive(EditorConfig $config, string $infosetId, string $archiveId): ResultBuilderStrategyInterface {
-        $chunkDelegate = function () use ($config, $archiveId): ChunkWriterInterface {
-            $editor = new Editor($config);
-            $archiveNode = $editor->loadArchive($archiveId, true);
-            return $this->createXmlBuilder((string) $config->cacheDirectory, $archiveNode);
-        };
-        $writer = new ChunkWriterFromChunkWriterDelegate($chunkDelegate);
-        return new ChunkWriterResultBuilder($writer, "$infosetId.$archiveId.xml");
-    }
-    
-    private function processFile(EditorConfig $config, string $infosetId, string $archiveId, string $fileId): ResultBuilderStrategyInterface {
-        $chunkDelegate = function () use ($config, $archiveId, $fileId): ChunkWriterInterface {
-            $editor = new Editor($config);
-            $fileNode = $editor->loadFile($archiveId, $fileId);
-            return $this->createXmlBuilder((string) $config->cacheDirectory, $fileNode);
-        };
-        $writer = new ChunkWriterFromChunkWriterDelegate($chunkDelegate);
-        return new ChunkWriterResultBuilder($writer, "$infosetId.$archiveId.$fileId.xml");
+        return $this->createXmlBuilder((string) $config->cacheDirectory, $node);
     }
     
     private function createXmlBuilder(string $cacheDirectory, BuildableInterface $node): BuilderInterface {
         $builder = new XmlBuilder($node);
-        $builder->registerTagBlacklist([]);
-        $builder->registerAttributeBlacklist([
-            'position',
-            'bit',
-            'encoding'
-        ]);
-        
-        $builder->registerTagCachelist([
-            $node->getBuildTag()
-        ]);
+        $builder->registerAttributeBlacklist(self::EXCLUDED_ATTRIBUTES);
         $builder->setCacheDirectory($cacheDirectory);
         
         return $builder;

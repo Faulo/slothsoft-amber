@@ -13,7 +13,7 @@
         "php": "^8.2",
         "slothsoft/core": "^1.15.0",
         "slothsoft/farah": "^1.29.7",
-        "slothsoft/savegame": "^1.4.0",
+        "slothsoft/savegame": "^1.7.0",
         "ext-imagick": "*",
         "ext-gd": "*",
         "ext-dom": "*"
@@ -46,7 +46,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "1.2.x-dev"
+            "dev-main": "1.3.x-dev"
         }
     },
     "homepage": "https://faulo.github.io/slothsoft-amber/",

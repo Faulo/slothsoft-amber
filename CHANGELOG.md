@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
+### Changed
+
+- Reuse Savegame's read-only dataset cache for default repository exports. User exports continue through the editor.
+
 ## [1.2.3] - 2026-11-22
 
 ### Fixed
@@ -277,6 +283,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Initial release of the Farah module with Ambermoon archive, graphics, infoset, editor, and savegame processing.
 
 [unreleased]: https://github.com/Faulo/slothsoft-amber/compare/1.2.3...HEAD
+[Unreleased]: https://github.com/Faulo/slothsoft-amber/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/Faulo/slothsoft-amber/compare/1.2.3...1.3.0
 [1.2.3]: https://github.com/Faulo/slothsoft-amber/compare/1.2.2...1.2.3
 [1.2.2]: https://github.com/Faulo/slothsoft-amber/compare/1.2.1...1.2.2
 [1.2.1]: https://github.com/Faulo/slothsoft-amber/compare/1.2.0...1.2.1
